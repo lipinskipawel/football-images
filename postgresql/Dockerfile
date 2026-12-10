@@ -23,6 +23,9 @@ ARG PARTMAN_VERSION=5.5.1-1.pgdg12+1
 
 FROM postgres:${PG_MAJOR}-${DEBIAN_RELEASE}
 
+# Links the ghcr.io package to this repository on GitHub.
+LABEL org.opencontainers.image.source=https://github.com/lipinskipawel/football-images
+
 # ARGs declared before FROM are only visible to FROM; redeclare them
 # (without values) to use their values in the steps below.
 ARG PG_MAJOR

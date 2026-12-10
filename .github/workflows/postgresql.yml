@@ -1,0 +1,59 @@
+name: postgresql image
+
+# - Pull requests and pushes to main that touch postgresql/: build only (checks
+#   the Dockerfile still builds, pushes nothing).
+# - Pushing a git tag "postgresql-<version>": build and push
+#   ghcr.io/lipinskipawel/postgresql16-pg_partman5:<version>
+#
+# Publishing ":2":
+#   git commit ...
+#   git tag postgresql-2
+#   git push                       # pushes the commit only, never tags
+#   git push origin postgresql-2   # pushes the tag -> builds and publishes ":2"
+
+on:
+  push:
+    branches: [main]
+    paths: ["postgresql/**", ".github/workflows/postgresql.yml"]
+    tags: ["postgresql-*"]
+  pull_request:
+    paths: ["postgresql/**", ".github/workflows/postgresql.yml"]
+
+env:
+  IMAGE: ghcr.io/lipinskipawel/postgresql16-pg_partman5
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # lets GITHUB_TOKEN push to ghcr.io
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Work out image tag
+        id: tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/postgresql-* ]]; then
+            echo "push=true" >> "$GITHUB_OUTPUT"
+            echo "version=${GITHUB_REF#refs/tags/postgresql-}" >> "$GITHUB_OUTPUT"
+          else
+            echo "push=false" >> "$GITHUB_OUTPUT"
+            echo "version=ci" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to ghcr.io
+        if: steps.tag.outputs.push == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: postgresql
+          push: ${{ steps.tag.outputs.push == 'true' }}
+          tags: ${{ env.IMAGE }}:${{ steps.tag.outputs.version }}
